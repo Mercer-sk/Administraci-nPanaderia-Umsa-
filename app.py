@@ -1,4 +1,7 @@
+from modelos.produccion import guardar_lote_con_consumos
 import os
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from dotenv import load_dotenv
 from flask import Flask, request, jsonify, redirect, url_for
 from flask_mysqldb import MySQL
@@ -462,6 +465,29 @@ def registrar_lote():
     return jsonify({"mensaje": "Lote de produccion registrado"}), 201
 
 
+# Consumo registrado de cada ingrediente en un lote
+@app.route('/api/lotes/<int:id_lote>/consumo', methods=['GET'])
+@jwt_required()
+def consultar_consumo_lote(id_lote):
+    cursor = mysql.connection.cursor()
+    cursor.execute("SELECT id_lote FROM lote_produccion WHERE id_lote = %s", (id_lote,))
+    if cursor.fetchone() is None:
+        cursor.close()
+        return jsonify({"error": "El lote no existe"}), 404
+
+    sql = """SELECT i.nombre AS ingrediente, i.unidad_medida,
+                    SUM(c.cantidad_consumida) AS cantidad
+             FROM consumo_detalle c
+             INNER JOIN ingrediente i ON i.id_ingrediente = c.id_ingrediente
+             WHERE c.id_lote = %s
+             GROUP BY i.id_ingrediente, i.nombre, i.unidad_medida
+             ORDER BY i.nombre"""
+    cursor.execute(sql, (id_lote,))
+    consumos = cursor.fetchall()
+    cursor.close()
+    return jsonify(consumos)
+
+
 # POST /api/lotes/<id_lote>/consumo
 @app.route('/api/lotes/<int:id_lote>/consumo', methods=['POST'])
 @jwt_required()
@@ -487,6 +513,59 @@ def registrar_consumo(id_lote):
     cursor.close()
 
     return jsonify({"mensaje": "Consumo registrado"}), 201
+
+
+# Registro de producción: el lote y sus consumos se guardan juntos.
+def cantidad_produccion(valor):
+    try:
+        cantidad = Decimal(str(valor))
+    except InvalidOperation:
+        raise ValueError("Ingresa cantidades numéricas")
+    if not cantidad.is_finite() or not 0 <= cantidad <= Decimal("99999999.99"):
+        raise ValueError("Cantidad fuera de rango")
+    if cantidad != cantidad.quantize(Decimal("0.01")):
+        raise ValueError("Usa hasta dos decimales")
+    return cantidad
+
+
+@app.route('/api/produccion', methods=['POST'])
+@jwt_required()
+def guardar_produccion():
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return jsonify({"error": "Se requiere un objeto JSON"}), 400
+    try:
+        fecha = date.fromisoformat(datos.get("fecha_produccion", ""))
+        if fecha.year < 1000:
+            raise ValueError("Fecha fuera de rango")
+        plan = cantidad_produccion(datos.get("cantidad_planificada"))
+        producida = cantidad_produccion(datos.get("cantidad_producida"))
+        if plan == 0:
+            raise ValueError("La cantidad planificada debe ser mayor que cero")
+        producto = datos.get("id_producto")
+        if type(producto) != int or producto <= 0:
+            raise ValueError("Selecciona un producto válido")
+        lineas = datos.get("consumos")
+        if not isinstance(lineas, list) or not lineas:
+            raise ValueError("Completa los consumos de la receta")
+        reales = {}
+        tasas = {}
+        for linea in lineas:
+            if not isinstance(linea, dict):
+                raise ValueError("Consumo inválido")
+            ingrediente = linea.get("id_ingrediente")
+            if type(ingrediente) != int or ingrediente <= 0 or ingrediente in reales:
+                raise ValueError("Ingrediente inválido o repetido")
+            reales[ingrediente] = cantidad_produccion(linea.get("cantidad_consumida"))
+            tasas[ingrediente] = cantidad_produccion(linea.get("cantidad_por_unidad"))
+    except (ValueError, TypeError) as error:
+        return jsonify({"error": str(error)}), 400
+
+    try:
+        lote = guardar_lote_con_consumos(mysql.connection, producto, fecha, plan, producida, reales, tasas)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 409
+    return jsonify({"id_lote": lote, "mensaje": "Producción registrada"}), 201
 
 
 # GET /api/reportes/resumen
@@ -526,6 +605,20 @@ def historial_produccion():
     producto = request.args.get('producto')
     fecha = request.args.get('fecha')
 
+    desde = request.args.get('desde')
+    hasta = request.args.get('hasta')
+    if fecha and (desde or hasta):
+        return jsonify({"error": "Elige una fecha exacta o un intervalo"}), 400
+    for limite in (fecha, desde, hasta):
+        if limite:
+            try:
+                if date.fromisoformat(limite).isoformat() != limite:
+                    raise ValueError()
+            except ValueError:
+                return jsonify({"error": "Fecha inválida. Usa AAAA-MM-DD"}), 400
+    if desde and hasta and desde > hasta:
+        return jsonify({"error": "Desde debe ser anterior o igual a Hasta"}), 400
+
     sql = """SELECT l.id_lote, p.nombre AS producto, l.fecha_produccion,
                     l.cantidad_planificada, l.cantidad_producida
              FROM lote_produccion l
@@ -539,6 +632,12 @@ def historial_produccion():
     if fecha:
         sql += " AND l.fecha_produccion = %s"
         valores.append(fecha)
+    if desde:
+        sql += " AND l.fecha_produccion >= %s"
+        valores.append(desde)
+    if hasta:
+        sql += " AND l.fecha_produccion <= %s"
+        valores.append(hasta)
 
     sql += " ORDER BY l.fecha_produccion DESC, l.id_lote DESC"
 
