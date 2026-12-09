@@ -2,6 +2,7 @@ import os
 from dotenv import load_dotenv
 from flask import Flask, request, jsonify
 from flask_mysqldb import MySQL
+from MySQLdb import IntegrityError
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required
 
 load_dotenv(override=True)
@@ -36,6 +37,43 @@ def login():
     return jsonify({"error": "credenciales incorrectas"}), 401
 
 
+# Validaciones para productos e ingredientes
+def texto_valido(valor, limite):
+    return isinstance(valor, str) and bool(valor.strip()) and len(valor.strip()) <= limite
+
+
+def datos_producto():
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        raise ValueError("Se requiere un objeto JSON")
+    nombre = datos.get('nombre')
+    descripcion = datos.get('descripcion')
+    unidad = datos.get('unidad_producto', 'Unidad')
+    estado = datos.get('estado', 'Activo')
+    if not texto_valido(nombre, 100):
+        raise ValueError("Nombre obligatorio (máximo 100 caracteres)")
+    if descripcion is not None and (not isinstance(descripcion, str) or len(descripcion) > 255):
+        raise ValueError("Descripción inválida (máximo 255 caracteres)")
+    if not texto_valido(unidad, 50):
+        raise ValueError("Unidad de producto inválida")
+    if estado not in ('Activo', 'Inactivo'):
+        raise ValueError("Estado debe ser Activo o Inactivo")
+    return nombre.strip(), descripcion, unidad.strip(), estado
+
+
+def datos_ingrediente():
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        raise ValueError("Se requiere un objeto JSON")
+    nombre = datos.get('nombre')
+    unidad = datos.get('unidad_medida', 'Kilogramos')
+    if not texto_valido(nombre, 100):
+        raise ValueError("Nombre obligatorio (máximo 100 caracteres)")
+    if not texto_valido(unidad, 50):
+        raise ValueError("Unidad de medida inválida")
+    return nombre.strip(), unidad.strip()
+
+
 # GET /api/productos
 @app.route('/api/productos', methods=['GET'])
 @jwt_required()
@@ -52,20 +90,79 @@ def listar_productos():
 @app.route('/api/productos', methods=['POST'])
 @jwt_required()
 def registrar_producto():
-    datos = request.get_json(silent=True)
-
-    nombre = datos.get('nombre')
-    descripcion = datos.get('descripcion')
-    unidad_producto = datos.get('unidad_producto', 'Unidad')
-    estado = datos.get('estado', 'Activo')
+    try:
+        valores = datos_producto()
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
 
     cursor = mysql.connection.cursor()
-    sql = "INSERT INTO producto (nombre, descripcion, unidad_producto, estado) VALUES (%s, %s, %s, %s)"
-    cursor.execute(sql, (nombre, descripcion, unidad_producto, estado))
-    mysql.connection.commit()
-    cursor.close()
+    try:
+        sql = "INSERT INTO producto (nombre, descripcion, unidad_producto, estado) VALUES (%s, %s, %s, %s)"
+        cursor.execute(sql, valores)
+        id_producto = cursor.lastrowid
+        mysql.connection.commit()
+        return jsonify({"mensaje": "Producto registrado", "id_producto": id_producto}), 201
+    finally:
+        cursor.close()
 
-    return jsonify({"mensaje": "Producto registrado"}), 201
+
+# GET /api/productos/<id_producto>
+@app.route('/api/productos/<int:id_producto>', methods=['GET'])
+@jwt_required()
+def obtener_producto(id_producto):
+    cursor = mysql.connection.cursor()
+    try:
+        cursor.execute("SELECT * FROM producto WHERE id_producto = %s", (id_producto,))
+        producto = cursor.fetchone()
+        if producto is None:
+            return jsonify({"error": "Producto no encontrado"}), 404
+        return jsonify(producto)
+    finally:
+        cursor.close()
+
+
+# PUT /api/productos/<id_producto>
+@app.route('/api/productos/<int:id_producto>', methods=['PUT'])
+@jwt_required()
+def actualizar_producto(id_producto):
+    try:
+        valores = datos_producto()
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    cursor = mysql.connection.cursor()
+    try:
+        cursor.execute("SELECT id_producto FROM producto WHERE id_producto = %s", (id_producto,))
+        if cursor.fetchone() is None:
+            return jsonify({"error": "Producto no encontrado"}), 404
+        sql = """UPDATE producto SET nombre = %s, descripcion = %s,
+                 unidad_producto = %s, estado = %s WHERE id_producto = %s"""
+        cursor.execute(sql, valores + (id_producto,))
+        mysql.connection.commit()
+        return jsonify({"mensaje": "Producto actualizado"})
+    finally:
+        cursor.close()
+
+
+# DELETE /api/productos/<id_producto>
+@app.route('/api/productos/<int:id_producto>', methods=['DELETE'])
+@jwt_required()
+def eliminar_producto(id_producto):
+    cursor = mysql.connection.cursor()
+    try:
+        cursor.execute("DELETE FROM producto WHERE id_producto = %s", (id_producto,))
+        if cursor.rowcount == 0:
+            mysql.connection.rollback()
+            return jsonify({"error": "Producto no encontrado"}), 404
+        mysql.connection.commit()
+        return jsonify({"mensaje": "Producto eliminado"})
+    except IntegrityError as error:
+        mysql.connection.rollback()
+        if error.args[0] == 1451:
+            return jsonify({"error": "El producto tiene recetas o lotes relacionados"}), 409
+        raise
+    finally:
+        cursor.close()
 
 
 # GET /api/ingredientes
@@ -84,18 +181,78 @@ def listar_ingredientes():
 @app.route('/api/ingredientes', methods=['POST'])
 @jwt_required()
 def registrar_ingrediente():
-    datos = request.get_json(silent=True)
-
-    nombre = datos.get('nombre')
-    unidad_medida = datos.get('unidad_medida', 'Kilogramos')
+    try:
+        valores = datos_ingrediente()
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
 
     cursor = mysql.connection.cursor()
-    sql = "INSERT INTO ingrediente (nombre, unidad_medida) VALUES (%s, %s)"
-    cursor.execute(sql, (nombre, unidad_medida))
-    mysql.connection.commit()
-    cursor.close()
+    try:
+        sql = "INSERT INTO ingrediente (nombre, unidad_medida) VALUES (%s, %s)"
+        cursor.execute(sql, valores)
+        id_ingrediente = cursor.lastrowid
+        mysql.connection.commit()
+        return jsonify({"mensaje": "Ingrediente registrado", "id_ingrediente": id_ingrediente}), 201
+    finally:
+        cursor.close()
 
-    return jsonify({"mensaje": "Ingrediente registrado"}), 201
+
+# GET /api/ingredientes/<id_ingrediente>
+@app.route('/api/ingredientes/<int:id_ingrediente>', methods=['GET'])
+@jwt_required()
+def obtener_ingrediente(id_ingrediente):
+    cursor = mysql.connection.cursor()
+    try:
+        cursor.execute("SELECT * FROM ingrediente WHERE id_ingrediente = %s", (id_ingrediente,))
+        ingrediente = cursor.fetchone()
+        if ingrediente is None:
+            return jsonify({"error": "Ingrediente no encontrado"}), 404
+        return jsonify(ingrediente)
+    finally:
+        cursor.close()
+
+
+# PUT /api/ingredientes/<id_ingrediente>
+@app.route('/api/ingredientes/<int:id_ingrediente>', methods=['PUT'])
+@jwt_required()
+def actualizar_ingrediente(id_ingrediente):
+    try:
+        valores = datos_ingrediente()
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    cursor = mysql.connection.cursor()
+    try:
+        cursor.execute("SELECT id_ingrediente FROM ingrediente WHERE id_ingrediente = %s", (id_ingrediente,))
+        if cursor.fetchone() is None:
+            return jsonify({"error": "Ingrediente no encontrado"}), 404
+        sql = "UPDATE ingrediente SET nombre = %s, unidad_medida = %s WHERE id_ingrediente = %s"
+        cursor.execute(sql, valores + (id_ingrediente,))
+        mysql.connection.commit()
+        return jsonify({"mensaje": "Ingrediente actualizado"})
+    finally:
+        cursor.close()
+
+
+# DELETE /api/ingredientes/<id_ingrediente>
+@app.route('/api/ingredientes/<int:id_ingrediente>', methods=['DELETE'])
+@jwt_required()
+def eliminar_ingrediente(id_ingrediente):
+    cursor = mysql.connection.cursor()
+    try:
+        cursor.execute("DELETE FROM ingrediente WHERE id_ingrediente = %s", (id_ingrediente,))
+        if cursor.rowcount == 0:
+            mysql.connection.rollback()
+            return jsonify({"error": "Ingrediente no encontrado"}), 404
+        mysql.connection.commit()
+        return jsonify({"mensaje": "Ingrediente eliminado"})
+    except IntegrityError as error:
+        mysql.connection.rollback()
+        if error.args[0] == 1451:
+            return jsonify({"error": "El ingrediente tiene recetas o consumos relacionados"}), 409
+        raise
+    finally:
+        cursor.close()
 
 
 # GET /api/recetas
