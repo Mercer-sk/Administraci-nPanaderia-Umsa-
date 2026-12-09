@@ -1,6 +1,6 @@
 import os
 from dotenv import load_dotenv
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, redirect, url_for
 from flask_mysqldb import MySQL
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required
 
@@ -22,8 +22,7 @@ jwt = JWTManager(app)
 
 @app.route('/')
 def inicio():
-    return jsonify({"mensaje": "API Panaderia funcionando"})
-
+    return redirect(url_for('static', filename='panaderia.html'))
 
 @app.route('/login', methods=['POST'])
 def login():
