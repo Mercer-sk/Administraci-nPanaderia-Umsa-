@@ -1,7 +1,6 @@
-# Administraci-nPanaderia-Umsa-
 # Sistema de Control de Producción para una Panadería
 
-Base de datos (`panaderia_db`) diseñada para registrar la elaboración diaria de productos, controlar el uso de ingredientes y llevar el historial de lotes producidos[cite: 1, 3].
+Base de datos (`panaderia_db`) diseñada para registrar la elaboración diaria de productos, controlar el uso de ingredientes y llevar el historial de lotes producidos.
 
 ## Resolución de los cinco problemas
 
@@ -18,8 +17,71 @@ Base de datos (`panaderia_db`) diseñada para registrar la elaboración diaria d
    Mediante la relación entre `lote_produccion` y `producto` (`id_producto`) junto con el campo `fecha_produccion`, es posible consultar el historial de producción filtrando por producto, por una fecha exacta o por un rango de fechas.
 
 5. **Obtener reportes de productos elaborados y consumo de ingredientes:**  
-   La estructura relacional con claves foráneas permite realizar consultas con `JOIN`, `SUM` y `GROUP BY` para obtener totales de unidades producidas en `lote_produccion` y el consumo acumulado de cada ingrediente en `consumo_detalle` por producto, lote o periodo.
+   La estructura relacional con claves foráneas permite realizar consultas con `JOIN`, `SUM` y `GROUP BY` para obtener totales de unidades producidas en `lote_produccion` y el consumo acumulado de cada ingrediente en `consumo_detalle` en el resumen general, además de consultar el consumo de un lote concreto.
+
+## Instalación local en Windows
+
+Necesitarás Git, Python de 64 bits (se recomienda 3.12), pip y MySQL o MariaDB. Los pasos siguientes usan PowerShell y XAMPP.
+
+### 1. Abrir el proyecto
+
+Si ya tienes el repositorio en tu PC, abre su carpeta en VS Code. Para una instalación nueva:
+
+```powershell
+git clone https://github.com/Mercer-sk/Administraci-nPanaderia-Umsa-.git
+cd Administraci-nPanaderia-Umsa-
+```
+
+### 2. Instalar las librerías
+
+Ejecuta desde la carpeta que contiene `app.py` y `requirements.txt`. Si ya tienes el entorno `env`, empieza por el segundo comando.
+
+```powershell
+py -3 -m venv env
+.\env\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Flask sirve la API y las páginas estáticas. Flask-MySQLdb conecta con la base de datos, Flask-JWT-Extended gestiona los tokens y python-dotenv carga la configuración local.
+
+### 3. Importar el respaldo en una instalación nueva
+
+1. Inicia **Apache** y **MySQL** desde el panel de XAMPP y abre phpMyAdmin con el botón **Admin** de MySQL.
+2. Crea una base vacía llamada `panaderia_db`, con juego de caracteres `utf8mb4`.
+3. Selecciona esa base. En **Importar**, elige `panaderia_db.sql` y ejecuta la importación una sola vez.
+4. Comprueba que aparecen las tablas `producto`, `ingrediente`, `receta_detalle`, `lote_produccion` y `consumo_detalle`. El mismo archivo SQL contiene sus datos de ejemplo.
+
+Si tu base ya funciona y contiene lotes de tus pruebas, consérvala y continúa con la configuración.
+
+### 4. Configurar el entorno
+
+Crea un archivo local llamado `.env` junto a `app.py`. Ajusta el usuario y la contraseña a tu instalación de MySQL.
+
+```dotenv
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=panaderia_db
+JWT_SECRET_KEY=reemplazar_por_una_clave_aleatoria
+```
+
+Genera el valor de `JWT_SECRET_KEY` con este comando, cópialo en tu `.env` y conserva ese archivo solo en tu equipo:
+
+```powershell
+.\env\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))"
+```
+
+### 5. Ejecutar y comprobar
+
+```powershell
+.\env\Scripts\python.exe app.py
+```
+
+Abre **http://127.0.0.1:5000/**. Para la demostración local, la versión actual usa el usuario `admin` y la contraseña `123`. Al ingresar, el catálogo debe mostrar los productos cargados desde MySQL. En **Reportes**, prueba el historial de **Pan Integral** entre el 20 y el 22 de noviembre de 2026. Con el respaldo original aparecen los lotes 5 y 1. Para detener Flask, pulsa **Ctrl+C**.
 
 ## Estructura del repositorio
-* `panaderia_db.sql`: Script de creación de la base de datos `panaderia_db`, sus tablas (`producto`, `ingrediente`, `receta_detalle`, `lote_produccion`, `consumo_detalle`), claves primarias y claves foráneas[cite: 1].
-* `datos_prueba.sql`: Sentencias `INSERT` con datos de ejemplo para productos, recetas, lotes de producción y consumo de ingredientes[cite: 1].
+
+- `app.py`: rutas Flask, validación de solicitudes y autenticación JWT.
+- `modelos/produccion.py`: registro del lote y sus consumos en una transacción.
+- `static/`: páginas HTML, estilos y JavaScript del frontend.
+- `panaderia_db.sql`: tablas, relaciones y datos de ejemplo.
+- `requirements.txt`: dependencias Python para instalar el proyecto.
