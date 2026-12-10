@@ -5,7 +5,8 @@ from decimal import Decimal, InvalidOperation
 from dotenv import load_dotenv
 from flask import Flask, request, jsonify, redirect, url_for
 from flask_mysqldb import MySQL
-from flask_jwt_extended import JWTManager, create_access_token, jwt_required
+from flask_jwt_extended import JWTManager, create_access_token, get_jwt_identity, jwt_required
+from modelos.usuarios import ROLES_VALIDOS, hash_password, roles_requeridos, verificar_credenciales
 
 load_dotenv(override=True)
 
@@ -17,7 +18,7 @@ app.config['MYSQL_USER'] = os.getenv('DB_USER', 'root')
 app.config['MYSQL_PASSWORD'] = os.getenv('DB_PASSWORD', '')
 app.config['MYSQL_DB'] = os.getenv('DB_NAME', 'panaderia_db')
 app.config['MYSQL_CURSORCLASS'] = 'DictCursor'
-app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY', 'miclavedddddd')
+app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY') or os.urandom(32)
 
 mysql = MySQL(app)
 jwt = JWTManager(app)
@@ -29,18 +30,109 @@ def inicio():
 
 @app.route('/login', methods=['POST'])
 def login():
-    data = request.get_json()
-    username = data['username']
-    password = data['password']
-    if username == 'admin' and password == '123':
-        token = create_access_token(identity=username)
-        return jsonify(access_token=token)
-    return jsonify({"error": "credenciales incorrectas"}), 401
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Se requiere un objeto JSON"}), 400
+    username = data.get('username', '')
+    password = data.get('password', '')
+    if not isinstance(username, str) or not username.strip() or not isinstance(password, str):
+        return jsonify({"error": "Credenciales incorrectas"}), 401
+    username = username.strip()
+    cursor = mysql.connection.cursor()
+    try:
+        id_usuario = verificar_credenciales(cursor, username, password)
+        if id_usuario is None:
+            return jsonify({"error": "Credenciales incorrectas"}), 401
+        mysql.connection.commit()
+        cursor.execute("""SELECT r.nombre FROM rol r
+                          JOIN usuario_rol ur ON ur.id_rol = r.id_rol
+                          WHERE ur.id_usuario = %s ORDER BY r.nombre""", (id_usuario,))
+        roles = [fila['nombre'] for fila in cursor.fetchall()]
+        token = create_access_token(identity=str(id_usuario))
+        return jsonify(access_token=token, username=username, roles=roles)
+    finally:
+        cursor.close()
+
+
+@app.route('/api/usuarios', methods=['GET'])
+@jwt_required()
+@roles_requeridos('administrador')
+def listar_usuarios():
+    cursor = mysql.connection.cursor()
+    cursor.execute("""SELECT u.id_usuario, u.username, u.nombre, u.activo,
+                             GROUP_CONCAT(r.nombre ORDER BY r.nombre SEPARATOR ',') AS roles
+                      FROM usuario u LEFT JOIN usuario_rol ur ON ur.id_usuario = u.id_usuario
+                      LEFT JOIN rol r ON r.id_rol = ur.id_rol
+                      GROUP BY u.id_usuario ORDER BY u.username""")
+    usuarios = cursor.fetchall()
+    cursor.close()
+    return jsonify(usuarios)
+
+
+@app.route('/api/usuarios', methods=['POST'])
+@jwt_required()
+@roles_requeridos('administrador')
+def crear_usuario():
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return jsonify({"error": "Se requiere un objeto JSON"}), 400
+    username = datos.get('username')
+    nombre = datos.get('nombre')
+    password = datos.get('password')
+    rol = datos.get('rol')
+    if not isinstance(username, str) or not 3 <= len(username.strip()) <= 50:
+        return jsonify({"error": "El usuario debe tener entre 3 y 50 caracteres"}), 400
+    if not isinstance(nombre, str) or not nombre.strip() or len(nombre.strip()) > 100:
+        return jsonify({"error": "Nombre obligatorio (máximo 100 caracteres)"}), 400
+    if not isinstance(password, str) or len(password) < 10 or len(password) > 128:
+        return jsonify({"error": "La contraseña debe tener entre 10 y 128 caracteres"}), 400
+    if rol not in ROLES_VALIDOS:
+        return jsonify({"error": "Rol inválido"}), 400
+    cursor = mysql.connection.cursor()
+    try:
+        cursor.execute("SELECT id_rol FROM rol WHERE nombre = %s", (rol,))
+        fila_rol = cursor.fetchone()
+        cursor.execute("""INSERT INTO usuario (username, nombre, password_hash)
+                          VALUES (%s, %s, %s)""",
+                       (username.strip(), nombre.strip(), hash_password(password)))
+        id_usuario = cursor.lastrowid
+        cursor.execute("INSERT INTO usuario_rol (id_usuario, id_rol) VALUES (%s, %s)",
+                       (id_usuario, fila_rol['id_rol']))
+        mysql.connection.commit()
+    except Exception as error:
+        mysql.connection.rollback()
+        if getattr(error, 'args', [None])[0] == 1062:
+            return jsonify({"error": "Ese nombre de usuario ya existe"}), 409
+        raise
+    finally:
+        cursor.close()
+    return jsonify({"mensaje": "Usuario creado", "id_usuario": id_usuario}), 201
+
+
+@app.route('/api/usuarios/<int:id_usuario>/activo', methods=['PATCH'])
+@jwt_required()
+@roles_requeridos('administrador')
+def cambiar_estado_usuario(id_usuario):
+    datos = request.get_json(silent=True)
+    activo = datos.get('activo') if isinstance(datos, dict) else None
+    if type(activo) is not bool:
+        return jsonify({"error": "Indica activo como true o false"}), 400
+    if str(id_usuario) == str(get_jwt_identity()) and not activo:
+        return jsonify({"error": "No puedes desactivar tu propia cuenta"}), 400
+    cursor = mysql.connection.cursor()
+    cursor.execute("UPDATE usuario SET activo = %s WHERE id_usuario = %s", (activo, id_usuario))
+    if cursor.rowcount == 0:
+        cursor.close()
+        return jsonify({"error": "Usuario no encontrado"}), 404
+    mysql.connection.commit()
+    cursor.close()
+    return jsonify({"mensaje": "Estado actualizado"})
 
 
 # GET /api/productos
 @app.route('/api/productos', methods=['GET'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion', 'consulta')
 def listar_productos():
     cursor = mysql.connection.cursor()
     sql = "SELECT * FROM producto ORDER BY id_producto"
@@ -53,6 +145,7 @@ def listar_productos():
 # POST /api/productos
 @app.route('/api/productos', methods=['POST'])
 @jwt_required()
+@roles_requeridos('administrador')
 def registrar_producto():
     datos = request.get_json(silent=True)
     if not isinstance(datos, dict):
@@ -85,6 +178,7 @@ def registrar_producto():
 # GET /api/productos/<id_producto>
 @app.route('/api/productos/<int:id_producto>', methods=['GET'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion', 'consulta')
 def obtener_producto(id_producto):
     cursor = mysql.connection.cursor()
     sql = "SELECT * FROM producto WHERE id_producto = %s"
@@ -102,6 +196,7 @@ def obtener_producto(id_producto):
 # PUT /api/productos/<id_producto>
 @app.route('/api/productos/<int:id_producto>', methods=['PUT'])
 @jwt_required()
+@roles_requeridos('administrador')
 def actualizar_producto(id_producto):
     datos = request.get_json(silent=True)
     if not isinstance(datos, dict):
@@ -141,6 +236,7 @@ def actualizar_producto(id_producto):
 # DELETE /api/productos/<id_producto>
 @app.route('/api/productos/<int:id_producto>', methods=['DELETE'])
 @jwt_required()
+@roles_requeridos('administrador')
 def eliminar_producto(id_producto):
     cursor = mysql.connection.cursor()
     sql = "SELECT * FROM producto WHERE id_producto = %s"
@@ -174,6 +270,7 @@ def eliminar_producto(id_producto):
 # GET /api/ingredientes
 @app.route('/api/ingredientes', methods=['GET'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion', 'consulta')
 def listar_ingredientes():
     cursor = mysql.connection.cursor()
     sql = "SELECT * FROM ingrediente ORDER BY id_ingrediente"
@@ -186,6 +283,7 @@ def listar_ingredientes():
 # POST /api/ingredientes
 @app.route('/api/ingredientes', methods=['POST'])
 @jwt_required()
+@roles_requeridos('administrador')
 def registrar_ingrediente():
     datos = request.get_json(silent=True)
     if not isinstance(datos, dict):
@@ -212,6 +310,7 @@ def registrar_ingrediente():
 # GET /api/ingredientes/<id_ingrediente>
 @app.route('/api/ingredientes/<int:id_ingrediente>', methods=['GET'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion', 'consulta')
 def obtener_ingrediente(id_ingrediente):
     cursor = mysql.connection.cursor()
     sql = "SELECT * FROM ingrediente WHERE id_ingrediente = %s"
@@ -229,6 +328,7 @@ def obtener_ingrediente(id_ingrediente):
 # PUT /api/ingredientes/<id_ingrediente>
 @app.route('/api/ingredientes/<int:id_ingrediente>', methods=['PUT'])
 @jwt_required()
+@roles_requeridos('administrador')
 def actualizar_ingrediente(id_ingrediente):
     datos = request.get_json(silent=True)
     if not isinstance(datos, dict):
@@ -262,6 +362,7 @@ def actualizar_ingrediente(id_ingrediente):
 # DELETE /api/ingredientes/<id_ingrediente>
 @app.route('/api/ingredientes/<int:id_ingrediente>', methods=['DELETE'])
 @jwt_required()
+@roles_requeridos('administrador')
 def eliminar_ingrediente(id_ingrediente):
     cursor = mysql.connection.cursor()
     sql = "SELECT * FROM ingrediente WHERE id_ingrediente = %s"
@@ -295,6 +396,7 @@ def eliminar_ingrediente(id_ingrediente):
 # GET /api/recetas
 @app.route('/api/recetas', methods=['GET'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion', 'consulta')
 def listar_recetas():
     cursor = mysql.connection.cursor()
     sql = """SELECT p.id_producto, p.nombre AS producto,
@@ -313,6 +415,7 @@ def listar_recetas():
 # POST /api/recetas
 @app.route('/api/recetas', methods=['POST'])
 @jwt_required()
+@roles_requeridos('administrador')
 def registrar_receta():
     datos = request.get_json(silent=True)
 
@@ -364,6 +467,7 @@ def registrar_receta():
 # GET /api/recetas/<id_producto>/<id_ingrediente>
 @app.route('/api/recetas/<int:id_producto>/<int:id_ingrediente>', methods=['GET'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion', 'consulta')
 def obtener_receta(id_producto, id_ingrediente):
     cursor = mysql.connection.cursor()
     sql = "SELECT * FROM receta_detalle WHERE id_producto = %s AND id_ingrediente = %s"
@@ -380,6 +484,7 @@ def obtener_receta(id_producto, id_ingrediente):
 # PUT /api/recetas/<id_producto>/<id_ingrediente>
 @app.route('/api/recetas/<int:id_producto>/<int:id_ingrediente>', methods=['PUT'])
 @jwt_required()
+@roles_requeridos('administrador')
 def actualizar_receta(id_producto, id_ingrediente):
     datos = request.get_json(silent=True)
 
@@ -411,6 +516,7 @@ def actualizar_receta(id_producto, id_ingrediente):
 # DELETE /api/recetas/<id_producto>/<id_ingrediente>
 @app.route('/api/recetas/<int:id_producto>/<int:id_ingrediente>', methods=['DELETE'])
 @jwt_required()
+@roles_requeridos('administrador')
 def eliminar_receta(id_producto, id_ingrediente):
     cursor = mysql.connection.cursor()
     sql = "SELECT * FROM receta_detalle WHERE id_producto = %s AND id_ingrediente = %s"
@@ -430,6 +536,7 @@ def eliminar_receta(id_producto, id_ingrediente):
 # GET /api/lotes
 @app.route('/api/lotes', methods=['GET'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion', 'consulta')
 def listar_lotes():
     cursor = mysql.connection.cursor()
     sql = """SELECT l.id_lote, l.id_producto, p.nombre AS producto,
@@ -446,6 +553,7 @@ def listar_lotes():
 # POST /api/lotes
 @app.route('/api/lotes', methods=['POST'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion')
 def registrar_lote():
     datos = request.get_json(silent=True)
 
@@ -468,6 +576,7 @@ def registrar_lote():
 # Consumo registrado de cada ingrediente en un lote
 @app.route('/api/lotes/<int:id_lote>/consumo', methods=['GET'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion', 'consulta')
 def consultar_consumo_lote(id_lote):
     cursor = mysql.connection.cursor()
     cursor.execute("SELECT id_lote FROM lote_produccion WHERE id_lote = %s", (id_lote,))
@@ -491,6 +600,7 @@ def consultar_consumo_lote(id_lote):
 # POST /api/lotes/<id_lote>/consumo
 @app.route('/api/lotes/<int:id_lote>/consumo', methods=['POST'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion')
 def registrar_consumo(id_lote):
     datos = request.get_json(silent=True)
 
@@ -530,6 +640,7 @@ def cantidad_produccion(valor):
 
 @app.route('/api/produccion', methods=['POST'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion')
 def guardar_produccion():
     datos = request.get_json(silent=True)
     if not isinstance(datos, dict):
@@ -571,6 +682,7 @@ def guardar_produccion():
 # GET /api/reportes/resumen
 @app.route('/api/reportes/resumen', methods=['GET'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion', 'consulta')
 def reporte_resumen():
     cursor = mysql.connection.cursor()
 
@@ -601,6 +713,7 @@ def reporte_resumen():
 # GET /api/reportes/historial
 @app.route('/api/reportes/historial', methods=['GET'])
 @jwt_required()
+@roles_requeridos('administrador', 'produccion', 'consulta')
 def historial_produccion():
     producto = request.args.get('producto')
     fecha = request.args.get('fecha')

@@ -1,1 +1,254 @@
-:root{--tinta:#332d26;--verde:#284b3e;--crema:#f6f3ea;--linea:#dcd7c8;--cobre:#a1552e}*{box-sizing:border-box}body{margin:0;background:var(--crema);color:var(--tinta);font:1rem/1.55 system-ui,sans-serif}header{background:var(--verde);color:white}.barra,main{max-width:72rem;margin:auto;padding:1rem clamp(1rem,4vw,3rem)}.barra,nav,.cabecera{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}.marca,h1,h2{font-family:Georgia,serif}.marca{font-size:1.7rem;margin-right:auto}nav a,.salir{color:#fff;text-decoration:none;padding:.45rem .55rem}nav a[aria-current]{border-bottom:3px solid #efc990}nav a:hover{text-decoration:underline;color:white}.salir{background:transparent;border:1px solid #b9c7bc;border-radius:.4rem}main{padding-top:clamp(1.5rem,5vw,4rem)}h1{font-size:clamp(2.1rem,5vw,3.5rem);line-height:1.1;margin:0 0 1.3rem}h2{font-size:1.65rem}h3{font-size:1rem;font-weight:700}.cabecera{justify-content:space-between;margin-bottom:1rem}.cabecera h1{margin:0}.papel{background:#fffcf6;border:1px solid var(--linea);border-top:3px solid var(--cobre);padding:clamp(1rem,3vw,2rem);border-radius:.65rem;margin-bottom:1.25rem}.login{max-width:28rem;margin:4vh auto}.login label{margin-top:1rem}.login button{margin-top:1.5rem;width:100%}label{display:block;font-weight:600}input,select{display:block;width:100%;border:1px solid #9c9c8e;border-radius:.4rem;padding:.62rem;background:white;color:var(--tinta)}#buscar{max-width:24rem}.primario,.btn-dark,#nuevo{background:var(--verde);color:white;border:0;border-radius:.4rem;padding:.65rem 1rem;text-decoration:none;display:inline-block}.primario:hover{background:#18382b;color:white}button{cursor:pointer}:focus-visible{outline:3px solid #bf7e39;outline-offset:2px}.tabla,.table-responsive{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:.65rem;text-align:left;border-bottom:1px solid var(--linea)}th{font-size:.86rem;background:#f2efe5}.campos,.cifras,.columnas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:1rem;margin:1rem 0;align-items:end}.columnas{grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));align-items:start}.cifras div{background:#f0efe2;border-radius:.4rem;padding:.8rem}.cifras strong{display:block;font-size:1.25rem}.table input{min-width:6rem}fieldset{border:0;padding:0}[role=status]:empty{margin:0}[role=status]{margin:.9rem 0}[hidden]{display:none!important}@media(max-width:640px){nav{order:3;width:100%;gap:.25rem}nav a{font-size:.88rem}.login{margin-top:1rem}}
+:root {
+    --tinta: #332d26;
+    --verde: #284b3e;
+    --crema: #f6f3ea;
+    --linea: #dcd7c8;
+    --cobre: #a1552e
+}
+
+* {
+    box-sizing: border-box
+}
+
+body {
+    margin: 0;
+    background: var(--crema);
+    color: var(--tinta);
+    font: 1rem/1.55 system-ui, sans-serif
+}
+
+header {
+    background: var(--verde);
+    color: white
+}
+
+.barra,
+main {
+    max-width: 72rem;
+    margin: auto;
+    padding: 1rem clamp(1rem, 4vw, 3rem)
+}
+
+.barra,
+nav,
+.cabecera {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap
+}
+
+.marca,
+h1,
+h2 {
+    font-family: Georgia, serif
+}
+
+.marca {
+    font-size: 1.7rem;
+    margin-right: auto
+}
+
+nav a,
+.salir {
+    color: #fff;
+    text-decoration: none;
+    padding: .45rem .55rem
+}
+
+nav a[aria-current] {
+    border-bottom: 3px solid #efc990
+}
+
+nav a:hover {
+    text-decoration: underline;
+    color: white
+}
+
+.salir {
+    background: transparent;
+    border: 1px solid #b9c7bc;
+    border-radius: .4rem
+}
+
+main {
+    padding-top: clamp(1.5rem, 5vw, 4rem)
+}
+
+h1 {
+    font-size: clamp(2.1rem, 5vw, 3.5rem);
+    line-height: 1.1;
+    margin: 0 0 1.3rem
+}
+
+h2 {
+    font-size: 1.65rem
+}
+
+h3 {
+    font-size: 1rem;
+    font-weight: 700
+}
+
+.cabecera {
+    justify-content: space-between;
+    margin-bottom: 1rem
+}
+
+.cabecera h1 {
+    margin: 0
+}
+
+.papel {
+    background: #fffcf6;
+    border: 1px solid var(--linea);
+    border-top: 3px solid var(--cobre);
+    padding: clamp(1rem, 3vw, 2rem);
+    border-radius: .65rem;
+    margin-bottom: 1.25rem
+}
+
+.login {
+    max-width: 28rem;
+    margin: 4vh auto
+}
+
+.login label {
+    margin-top: 1rem
+}
+
+.login button {
+    margin-top: 1.5rem;
+    width: 100%
+}
+
+label {
+    display: block;
+    font-weight: 600
+}
+
+input,
+select {
+    display: block;
+    width: 100%;
+    border: 1px solid #9c9c8e;
+    border-radius: .4rem;
+    padding: .62rem;
+    background: white;
+    color: var(--tinta)
+}
+
+#buscar {
+    max-width: 24rem
+}
+
+.primario,
+.btn-dark,
+#nuevo {
+    background: var(--verde);
+    color: white;
+    border: 0;
+    border-radius: .4rem;
+    padding: .65rem 1rem;
+    text-decoration: none;
+    display: inline-block
+}
+
+.primario:hover {
+    background: #18382b;
+    color: white
+}
+
+button {
+    cursor: pointer
+}
+
+:focus-visible {
+    outline: 3px solid #bf7e39;
+    outline-offset: 2px
+}
+
+.tabla,
+.table-responsive {
+    overflow-x: auto
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%
+}
+
+th,
+td {
+    padding: .65rem;
+    text-align: left;
+    border-bottom: 1px solid var(--linea)
+}
+
+th {
+    font-size: .86rem;
+    background: #f2efe5
+}
+
+.campos,
+.cifras,
+.columnas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: 1rem;
+    margin: 1rem 0;
+    align-items: end
+}
+
+.columnas {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    align-items: start
+}
+
+.cifras div {
+    background: #f0efe2;
+    border-radius: .4rem;
+    padding: .8rem
+}
+
+.cifras strong {
+    display: block;
+    font-size: 1.25rem
+}
+
+.table input {
+    min-width: 6rem
+}
+
+fieldset {
+    border: 0;
+    padding: 0
+}
+
+[role=status]:empty {
+    margin: 0
+}
+
+[role=status] {
+    margin: .9rem 0
+}
+
+[hidden] {
+    display: none !important
+}
+
+@media(max-width:640px) {
+    nav {
+        order: 3;
+        width: 100%;
+        gap: .25rem
+    }
+
+    nav a {
+        font-size: .88rem
+    }
+
+    .login {
+        margin-top: 1rem
+    }
+}

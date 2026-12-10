@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="vistas.css">
 <script defer src="sesion.js"></script><script defer src="lotes.js"></script>
 </head><body data-vista="lotes">
-<header><div class="barra"><strong class="marca">Panadería</strong><nav aria-label="Menú principal"><a href="catalogo.html">Catálogo</a><a href="registro.html">Registrar producción</a><a href="lotes.html" aria-current="page">Consultar lotes</a><a href="reportes.html">Reportes</a></nav><button class="salir" id="salir">Salir</button></div></header>
+<header><div class="barra"><strong class="marca">Panadería</strong><nav aria-label="Menú principal"><a href="catalogo.html">Catálogo</a><a href="registro.html">Registrar producción</a><a href="lotes.html" aria-current="page">Consultar lotes</a><a href="reportes.html">Reportes</a><a href="usuarios.html" data-solo-admin hidden>Usuarios</a></nav><button class="salir" id="salir">Salir</button></div></header>
 <main><div class="cabecera"><h1>Consultar lotes</h1><a class="primario" href="registro.html">Nuevo lote</a></div>
 <section class="papel"><label for="lote">Lote de producción</label><select id="lote"></select><p id="mensaje" role="status"></p>
 <div id="detalle" hidden><div class="cifras"><div>Fecha<strong id="fecha"></strong></div><div>Planificado<strong id="plan"></strong></div><div>Producido<strong id="real"></strong></div></div>

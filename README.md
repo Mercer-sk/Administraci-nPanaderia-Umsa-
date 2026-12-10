@@ -37,8 +37,15 @@ cd Administraci-nPanaderia-Umsa-
 Ejecuta desde la carpeta que contiene `app.py` y `requirements.txt`. Si ya tienes el entorno `env`, empieza por el segundo comando.
 
 ```powershell
-py -3 -m venv env
+py -m venv venv
 .\env\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+``` En terminal GIT
+py -m venv venv
+source venv/Scripts/activate
+pip install -r requirements.txt
+
 ```
 
 Flask sirve la API y las páginas estáticas. Flask-MySQLdb conecta con la base de datos, Flask-JWT-Extended gestiona los tokens y python-dotenv carga la configuración local.
@@ -82,6 +89,21 @@ Abre **http://127.0.0.1:5000/**. Para la demostración local, la versión actual
 
 - `app.py`: rutas Flask, validación de solicitudes y autenticación JWT.
 - `modelos/produccion.py`: registro del lote y sus consumos en una transacción.
+- `modelos/usuarios.py`: controla el rol de los usuarios.
 - `static/`: páginas HTML, estilos y JavaScript del frontend.
 - `panaderia_db.sql`: tablas, relaciones y datos de ejemplo.
 - `requirements.txt`: dependencias Python para instalar el proyecto.
+
+## Roles incluidos
+
+- `administrador`: administra usuarios y modifica productos, ingredientes y recetas; también registra producción y consulta.
+- `produccion`: registra lotes, consumos y producción; puede consultar catálogo, ingredientes, recetas, lotes y reportes.
+- `consulta`: puede consultar esas pantallas y reportes, sin registrar ni modificar datos.
+
+Los permisos se revisan en cada endpoint de la API usando el rol guardado en MySQL. Ocultar el enlace **Usuarios** en la página solo mejora la navegación; la protección real ocurre en el servidor.
+
+## API de administración
+
+- `GET /api/usuarios`: lista cuentas y roles (solo administrador).
+- `POST /api/usuarios`: crea una cuenta. JSON esperado: `{"username":"operador","nombre":"Nombre","password":"una-clave-larga","rol":"produccion"}`. La contraseña debe tener al menos 10 caracteres.
+- `PATCH /api/usuarios/<id>/activo`: activa o desactiva una cuenta con `{"activo":false}`.

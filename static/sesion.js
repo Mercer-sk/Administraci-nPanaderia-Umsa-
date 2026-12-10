@@ -1,7 +1,14 @@
 const claveSesion = "panaderia.jwt";
 function salir() {
     sessionStorage.removeItem(claveSesion);
+    sessionStorage.removeItem("panaderia.roles");
     location.replace("panaderia.html");
+}
+function mostrarAdministracion() {
+    const roles = JSON.parse(sessionStorage.getItem("panaderia.roles") || "[]");
+    document.querySelectorAll("[data-solo-admin]").forEach(enlace => {
+        enlace.hidden = !roles.includes("administrador");
+    });
 }
 function revisarAcceso() {
     const acceso = document.body.dataset.vista === "panaderia";
@@ -9,6 +16,7 @@ function revisarAcceso() {
     if (acceso && sessionStorage.getItem(claveSesion)) location.replace("catalogo.html");
 }
 revisarAcceso();
+mostrarAdministracion();
 window.addEventListener("pageshow", revisarAcceso);
 document.getElementById("salir")?.addEventListener("click", salir);
 async function consultarAPI(ruta) {
