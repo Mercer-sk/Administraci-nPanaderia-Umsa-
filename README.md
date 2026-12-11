@@ -37,31 +37,41 @@ cd Administraci-nPanaderia-Umsa-
 Ejecuta desde la carpeta que contiene `app.py` y `requirements.txt`. Si ya tienes el entorno `env`, empieza por el segundo comando.
 
 ```powershell
-py -m venv venv
+py -m venv env
 .\env\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-``` En terminal GIT
-py -m venv venv
-source venv/Scripts/activate
-pip install -r requirements.txt
+En Git Bash:
 
+```bash
+py -m venv env
+source env/Scripts/activate
+pip install -r requirements.txt
 ```
 
 Flask sirve la API y las páginas estáticas. Flask-MySQLdb conecta con la base de datos, Flask-JWT-Extended gestiona los tokens y python-dotenv carga la configuración local.
 
-### 3. Importar el respaldo en una instalación nueva
+### 3. Migraciones: crear la base de datos
+
+El proyecto no usa un ORM con migraciones automáticas (como Flask-Migrate): la estructura y los datos se crean importando el script `panaderia_db.sql`.
 
 1. Inicia **Apache** y **MySQL** desde el panel de XAMPP y abre phpMyAdmin con el botón **Admin** de MySQL.
 2. Crea una base vacía llamada `panaderia_db`, con juego de caracteres `utf8mb4`.
 3. Selecciona esa base. En **Importar**, elige `panaderia_db.sql` y ejecuta la importación una sola vez.
-4. Comprueba que aparecen las tablas `producto`, `ingrediente`, `receta_detalle`, `lote_produccion` y `consumo_detalle`. El mismo archivo SQL contiene sus datos de ejemplo.
+4. Comprueba que aparecen las 8 tablas: `producto`, `ingrediente`, `receta_detalle`, `lote_produccion`, `consumo_detalle`, `usuario`, `rol` y `usuario_rol`. El mismo archivo SQL contiene sus datos de ejemplo.
+
+También se puede hacer por consola:
+
+```powershell
+mysql -u root -e "CREATE DATABASE panaderia_db CHARACTER SET utf8mb4"
+mysql -u root panaderia_db < panaderia_db.sql
+```
 
 Si tu base ya funciona y contiene lotes de tus pruebas, consérvala y continúa con la configuración.
 
 ### 4. Configurar el entorno
 
-Crea un archivo local llamado `.env` junto a `app.py`. Ajusta el usuario y la contraseña a tu instalación de MySQL.
+Copia `.env.example` como `.env` (junto a `app.py`) y ajusta el usuario y la contraseña de tu instalación de MySQL. Con `FLASK_DEBUG=1` Flask se recarga al guardar cambios; déjalo en `0` para la demostración.
 
 ```dotenv
 DB_HOST=localhost
@@ -69,6 +79,7 @@ DB_USER=root
 DB_PASSWORD=
 DB_NAME=panaderia_db
 JWT_SECRET_KEY=reemplazar_por_una_clave_aleatoria
+FLASK_DEBUG=0
 ```
 
 Genera el valor de `JWT_SECRET_KEY` con este comando, cópialo en tu `.env` y conserva ese archivo solo en tu equipo:
@@ -90,9 +101,10 @@ Abre **http://127.0.0.1:5000/**. Para la demostración local, la versión actual
 - `app.py`: rutas Flask, validación de solicitudes y autenticación JWT.
 - `modelos/produccion.py`: registro del lote y sus consumos en una transacción.
 - `modelos/usuarios.py`: controla el rol de los usuarios.
-- `static/`: páginas HTML, estilos y JavaScript del frontend.
+- `static/`: páginas HTML, estilos y JavaScript del frontend (catálogo, recetas, registrar producción, lotes, reportes y usuarios).
 - `panaderia_db.sql`: tablas, relaciones y datos de ejemplo.
-- `requirements.txt`: dependencias Python para instalar el proyecto.
+- `requirements.txt`: dependencias Python, generado con `pip freeze > requirements.txt` desde el entorno virtual.
+- `.env.example`: plantilla de configuración; el archivo `.env` real no se sube al repositorio.
 
 ## Roles incluidos
 
@@ -107,3 +119,27 @@ Los permisos se revisan en cada endpoint de la API usando el rol guardado en MyS
 - `GET /api/usuarios`: lista cuentas y roles (solo administrador).
 - `POST /api/usuarios`: crea una cuenta. JSON esperado: `{"username":"operador","nombre":"Nombre","password":"una-clave-larga","rol":"produccion"}`. La contraseña debe tener al menos 10 caracteres.
 - `PATCH /api/usuarios/<id>/activo`: activa o desactiva una cuenta con `{"activo":false}`.
+
+## API de recetas, lotes y consumo de ingredientes
+
+Todas las rutas requieren `Authorization: Bearer <token>`. Las fechas se envían y se reciben como `AAAA-MM-DD`; las cantidades admiten hasta dos decimales.
+
+| Método | Ruta | Rol | Descripción |
+|---|---|---|---|
+| GET | `/api/recetas` | todos | Líneas de receta con producto, ingrediente y unidad |
+| POST | `/api/recetas` | administrador | `{"id_producto":1,"id_ingrediente":2,"cantidad_por_unidad":0.05}` |
+| GET / PUT / DELETE | `/api/recetas/<id_producto>/<id_ingrediente>` | GET todos · PUT/DELETE administrador | PUT: `{"cantidad_por_unidad":0.06}` |
+| GET | `/api/lotes?id_producto=&desde=&hasta=` | todos | Lotes con producto, cantidades, número de consumos, rendimiento (%) e ingredientes con exceso; filtros opcionales |
+| GET | `/api/lotes/<id_lote>` | todos | Datos de un lote |
+| POST | `/api/lotes` | administrador, produccion | Solo el lote: `{"id_producto":1,"fecha_produccion":"2026-12-10","cantidad_planificada":100,"cantidad_producida":95}` |
+| PUT | `/api/lotes/<id_lote>` | administrador, produccion | Fecha y cantidades (el producto no cambia) |
+| DELETE | `/api/lotes/<id_lote>` | administrador | Elimina el lote y sus consumos en una transacción |
+| POST | `/api/produccion` | administrador, produccion | Lote y consumos de toda la receta en una sola transacción |
+| GET | `/api/lotes/<id_lote>/consumo` | todos | Consumo real, previsto por la receta y diferencia por ingrediente |
+| POST | `/api/lotes/<id_lote>/consumo` | administrador, produccion | `{"id_ingrediente":6,"cantidad_consumida":3.5}` (un registro por ingrediente) |
+| PUT | `/api/consumos/<id_consumo>` | administrador, produccion | `{"cantidad_consumida":3.6}` |
+| DELETE | `/api/consumos/<id_consumo>` | administrador | Elimina un consumo |
+| GET | `/api/reportes/historial?producto=&fecha=&desde=&hasta=` | todos | Historial de lotes por producto o fecha |
+| GET | `/api/reportes/resumen?desde=&hasta=` | todos | Totales producidos por producto y consumidos por ingrediente en el período |
+
+Respuestas de error: `400` datos inválidos, `401` sin sesión, `403` rol sin permiso, `404` no existe, `409` registro duplicado o con relaciones.
