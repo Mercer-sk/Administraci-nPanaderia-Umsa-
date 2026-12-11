@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recetas · Panadería</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+<link rel="stylesheet" href="vistas.css">
+<script defer src="sesion.js"></script><script defer src="recetas.js"></script>
+</head><body data-vista="recetas">
+<header><div class="barra"><strong class="marca">Panadería</strong><nav aria-label="Menú principal"><a href="catalogo.html">Catálogo</a><a href="recetas.html" aria-current="page">Recetas</a><a href="registro.html" data-roles="administrador,produccion">Registrar producción</a><a href="lotes.html">Consultar lotes</a><a href="reportes.html">Reportes</a><a href="usuarios.html" data-solo-admin hidden>Usuarios</a></nav><button class="salir" id="salir">Salir</button></div></header>
+<main>
+  <h1>Recetas</h1>
+  <section class="papel">
+    <label for="producto">Producto</label>
+    <select id="producto"></select>
+    <p id="mensaje" role="status"></p>
+    <div id="detalle" hidden>
+      <p class="nota">Cantidad de cada ingrediente necesaria para elaborar <strong>una unidad</strong> de <span id="nombre-producto"></span>.</p>
+      <label class="calcular">Unidades a producir<input id="unidades" type="number" min="1" max="99999" step="1" value="1"></label>
+      <div class="tabla"><table><thead><tr><th>Ingrediente</th><th>Cantidad por unidad</th><th>Necesario</th><th>Unidad</th><th data-roles="administrador">Acciones</th></tr></thead><tbody id="filas"></tbody></table></div>
+      <form id="form-receta" class="campos" data-roles="administrador" hidden>
+        <label>Agregar ingrediente<select id="ingrediente" required></select></label>
+        <label>Cantidad por unidad<input id="cantidad" type="number" min="0.01" max="99999999.99" step="0.01" required></label>
+        <button class="primario" id="agregar">Agregar a la receta</button>
+      </form>
+    </div>
+  </section>
+</main></body></html>

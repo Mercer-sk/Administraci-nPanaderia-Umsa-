@@ -252,3 +252,62 @@ fieldset {
         margin-top: 1rem
     }
 }
+/* Recetas, lotes y consumos */
+.secundario,
+.peligro {
+    background: white;
+    border: 1px solid var(--linea);
+    border-radius: .4rem;
+    padding: .4rem .7rem;
+    color: var(--tinta)
+}
+
+.secundario:hover {
+    border-color: var(--verde)
+}
+
+.peligro {
+    color: #9b2c1f;
+    border-color: #e6c3bd
+}
+
+.peligro:hover {
+    background: #fbeeec
+}
+
+.acciones {
+    white-space: nowrap
+}
+
+.acciones button+button {
+    margin-left: .35rem
+}
+
+.acciones .primario {
+    padding: .4rem .7rem
+}
+
+td input {
+    max-width: 9rem;
+    padding: .35rem .5rem
+}
+
+tr.seleccionada td {
+    background: #f4ecd9
+}
+
+.exceso {
+    color: #9b2c1f;
+    font-weight: 600
+}
+
+.calcular input {
+    max-width: 10rem;
+    display: block;
+    margin-bottom: .8rem
+}
+
+.nota {
+    color: #6b6357;
+    font-size: .92rem
+}

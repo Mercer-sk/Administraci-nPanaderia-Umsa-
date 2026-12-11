@@ -15,14 +15,13 @@
 <body data-vista="catalogo">
   <header>
     <div class="barra"><strong class="marca">Panadería</strong>
-      <nav aria-label="Menú principal"><a href="catalogo.html" aria-current="page">Catálogo</a><a
-          href="registro.html">Registrar producción</a><a href="lotes.html">Consultar lotes</a><a
+      <nav aria-label="Menú principal"><a href="catalogo.html" aria-current="page">Catálogo</a><a href="recetas.html">Recetas</a><a href="registro.html" data-roles="administrador,produccion">Registrar producción</a><a href="lotes.html">Consultar lotes</a><a
           href="reportes.html">Reportes</a><a href="usuarios.html" data-solo-admin hidden>Usuarios</a></nav><button class="salir" id="salir">Salir</button>
     </div>
   </header>
   <main>
     <div class="cabecera">
-      <h1>Catálogo de productos</h1><a class="primario" href="registro.html">Registrar producción</a>
+      <h1>Catálogo de productos</h1><a class="primario" href="registro.html" data-roles="administrador,produccion">Registrar producción</a>
     </div>
     <div class="papel"><label for="buscar">Buscar por nombre</label><input type="search" id="buscar"
         placeholder="Ej. Pan Integral">

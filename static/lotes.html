@@ -6,8 +6,42 @@
 <link rel="stylesheet" href="vistas.css">
 <script defer src="sesion.js"></script><script defer src="lotes.js"></script>
 </head><body data-vista="lotes">
-<header><div class="barra"><strong class="marca">Panadería</strong><nav aria-label="Menú principal"><a href="catalogo.html">Catálogo</a><a href="registro.html">Registrar producción</a><a href="lotes.html" aria-current="page">Consultar lotes</a><a href="reportes.html">Reportes</a><a href="usuarios.html" data-solo-admin hidden>Usuarios</a></nav><button class="salir" id="salir">Salir</button></div></header>
-<main><div class="cabecera"><h1>Consultar lotes</h1><a class="primario" href="registro.html">Nuevo lote</a></div>
-<section class="papel"><label for="lote">Lote de producción</label><select id="lote"></select><p id="mensaje" role="status"></p>
-<div id="detalle" hidden><div class="cifras"><div>Fecha<strong id="fecha"></strong></div><div>Planificado<strong id="plan"></strong></div><div>Producido<strong id="real"></strong></div></div>
-<h2>Consumo por ingrediente</h2><div class="tabla"><table><thead><tr><th>Ingrediente</th><th>Cantidad consumida</th><th>Unidad</th></tr></thead><tbody id="filas"></tbody></table></div></div></section></main></body></html>
+<header><div class="barra"><strong class="marca">Panadería</strong><nav aria-label="Menú principal"><a href="catalogo.html">Catálogo</a><a href="recetas.html">Recetas</a><a href="registro.html" data-roles="administrador,produccion">Registrar producción</a><a href="lotes.html" aria-current="page">Consultar lotes</a><a href="reportes.html">Reportes</a><a href="usuarios.html" data-solo-admin hidden>Usuarios</a></nav><button class="salir" id="salir">Salir</button></div></header>
+<main>
+  <div class="cabecera"><h1>Lotes de producción</h1><a class="primario" href="registro.html" data-roles="administrador,produccion">Nuevo lote</a></div>
+
+  <section class="papel">
+    <form id="filtros" class="campos">
+      <label>Producto<select id="filtro-producto"><option value="">Todos los productos</option></select></label>
+      <label>Desde<input id="filtro-desde" type="date"></label>
+      <label>Hasta<input id="filtro-hasta" type="date"></label>
+      <button class="primario">Consultar</button>
+    </form>
+    <p id="mensaje" role="status"></p>
+    <div class="tabla"><table><thead><tr><th>Lote</th><th>Producto</th><th>Fecha</th><th>Planificado</th><th>Producido</th><th>Rendimiento</th><th>Control</th><th>Acciones</th></tr></thead><tbody id="lotes"></tbody></table></div>
+  </section>
+
+  <section class="papel" id="editor" hidden>
+    <h2>Editar lote <span id="editor-id"></span></h2>
+    <p class="nota">El producto no se cambia porque los consumos registrados corresponden a su receta.</p>
+    <form id="form-lote" class="campos">
+      <label>Fecha<input id="edit-fecha" type="date" required></label>
+      <label>Cantidad planificada<input id="edit-plan" type="number" min="0.01" max="99999999.99" step="0.01" required></label>
+      <label>Cantidad producida<input id="edit-producida" type="number" min="0" max="99999999.99" step="0.01" required></label>
+      <button class="primario">Guardar cambios</button>
+      <button class="secundario" type="button" id="cancelar-edicion">Cancelar</button>
+    </form>
+  </section>
+
+  <section class="papel" id="detalle" hidden>
+    <h2>Consumo del lote <span id="detalle-id"></span></h2>
+    <div class="cifras"><div>Producto<strong id="d-producto"></strong></div><div>Fecha<strong id="d-fecha"></strong></div><div>Planificado<strong id="d-plan"></strong></div><div>Producido<strong id="d-real"></strong></div><div>Rendimiento<strong id="d-rendimiento"></strong></div></div>
+    <p id="mensaje-consumo" role="status"></p>
+    <div class="tabla"><table><thead><tr><th>Ingrediente</th><th>Previsto (receta)</th><th>Real</th><th>Real − previsto</th><th>Unidad</th><th data-roles="administrador,produccion">Acciones</th></tr></thead><tbody id="consumos"></tbody></table></div>
+    <form id="form-consumo" class="campos" data-roles="administrador,produccion">
+      <label>Agregar ingrediente<select id="nuevo-ingrediente" required></select></label>
+      <label>Cantidad consumida<input id="nueva-cantidad" type="number" min="0" max="99999999.99" step="0.01" required></label>
+      <button class="primario">Registrar consumo</button>
+    </form>
+  </section>
+</main></body></html>
